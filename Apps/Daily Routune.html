@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cadence — routine & energy log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EFEEE8;
+    --paper-raised:#F7F6F1;
+    --ink:#1F3A3D;
+    --ink-soft:#4B6062;
+    --ink-faint:#8B9A9B;
+    --amber:#E8A33D;
+    --rose:#C15B5B;
+    --sage:#7A9B76;
+    --line:#D9D6CB;
+    --shadow: 0 1px 2px rgba(31,58,61,0.06), 0 2px 8px rgba(31,58,61,0.05);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    padding:32px 20px 80px;
+  }
+  .wrap{ max-width:760px; margin:0 auto; }
+
+  /* header */
+  header{ margin-bottom:28px; }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--ink-faint); margin-bottom:6px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:38px;
+    letter-spacing:-0.01em;
+    color:var(--ink);
+  }
+  .datestr{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    color:var(--ink-soft);
+    margin-top:4px;
+  }
+
+  /* waveform */
+  .waveform-card{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:18px 20px 14px;
+    margin:22px 0 26px;
+    box-shadow:var(--shadow);
+  }
+  .waveform-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.08em; text-transform:uppercase;
+    color:var(--ink-faint); margin-bottom:8px;
+    display:flex; justify-content:space-between;
+  }
+  svg#waveform{ width:100%; height:64px; display:block; }
+  .wf-path{ fill:none; stroke:var(--amber); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .wf-dot{ fill:var(--amber); }
+  .wf-baseline{ stroke:var(--line); stroke-width:1; }
+
+  /* tabs */
+  nav.tabs{
+    display:flex; gap:4px;
+    border-bottom:1px solid var(--line);
+    margin-bottom:22px;
+  }
+  nav.tabs button{
+    font-family:'Inter', sans-serif;
+    font-size:14px; font-weight:500;
+    color:var(--ink-faint);
+    background:none; border:none;
+    padding:10px 4px;
+    margin-right:20px;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    transition:color .15s;
+  }
+  nav.tabs button.active{ color:var(--ink); border-bottom-color:var(--amber); }
+  nav.tabs button:hover{ color:var(--ink); }
+
+  .panel{ display:none; }
+  .panel.active{ display:block; }
+
+  /* section headings */
+  .section-title{
+    font-family:'Fraunces', serif;
+    font-size:19px; font-weight:500;
+    margin-bottom:12px;
+  }
+
+  /* routine list */
+  .routine-item{
+    display:flex; align-items:center; gap:12px;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:12px 14px;
+    margin-bottom:8px;
+  }
+  .check{
+    width:22px; height:22px; min-width:22px;
+    border:1.5px solid var(--ink-faint);
+    border-radius:50%;
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:all .15s;
+    background:var(--paper);
+  }
+  .check.done{ background:var(--sage); border-color:var(--sage); }
+  .check.done::after{ content:'✓'; color:white; font-size:12px; font-weight:700; }
+  .check.skipped{ background:var(--rose); border-color:var(--rose); }
+  .check.skipped::after{ content:'×'; color:white; font-size:14px; font-weight:700; }
+  .r-info{ flex:1; }
+  .r-title{ font-size:14.5px; font-weight:500; }
+  .r-meta{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; color:var(--ink-faint); margin-top:2px;
+  }
+  .r-del{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; color:var(--ink-faint);
+    background:none; border:none; cursor:pointer;
+    padding:4px 6px;
+  }
+  .r-del:hover{ color:var(--rose); }
+
+  .empty{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px; color:var(--ink-faint);
+    padding:20px 0; text-align:left;
+  }
+
+  /* add routine form */
+  .add-form{
+    display:flex; flex-wrap:wrap; gap:8px;
+    margin-top:16px; margin-bottom:32px;
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:14px;
+  }
+  .add-form input[type=text], .add-form input[type=time], .add-form select{
+    font-family:'Inter', sans-serif;
+    font-size:13.5px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    border-radius:4px;
+    padding:8px 10px;
+    color:var(--ink);
+  }
+  .add-form input[type=text]{ flex:2; min-width:140px; }
+  .days-picker{ display:flex; gap:4px; width:100%; margin-top:2px; }
+  .day-chip{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    color:var(--ink-faint);
+    border-radius:4px;
+    padding:6px 0;
+    flex:1;
+    text-align:center;
+    cursor:pointer;
+    user-select:none;
+  }
+  .day-chip.on{ background:var(--ink); color:var(--paper); border-color:var(--ink); }
+  .add-btn{
+    font-family:'Inter', sans-serif;
+    font-weight:500; font-size:13.5px;
+    background:var(--ink); color:var(--paper);
+    border:none; border-radius:4px;
+    padding:9px 16px;
+    cursor:pointer;
+    margin-top:2px;
+  }
+  .add-btn:hover{ background:var(--ink-soft); }
+
+  /* mood check-in */
+  .checkin-card{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:18px;
+    margin-bottom:28px;
+  }
+  .slider-row{ margin-bottom:16px; }
+  .slider-row:last-child{ margin-bottom:0; }
+  .slider-label{
+    display:flex; justify-content:space-between;
+    font-size:13px; font-weight:500; margin-bottom:6px;
+  }
+  .slider-val{
+    font-family:'IBM Plex Mono', monospace;
+    color:var(--ink-soft);
+  }
+  input[type=range]{
+    width:100%; accent-color:var(--amber);
+    height:4px;
+  }
+  .note-input{
+    width:100%;
+    font-family:'Inter', sans-serif;
+    font-size:13.5px;
+    border:1px solid var(--line);
+    background:var(--paper);
+    border-radius:4px;
+    padding:9px 10px;
+    margin-top:14px;
+    resize:vertical;
+    min-height:44px;
+  }
+  .save-checkin{
+    font-family:'Inter', sans-serif;
+    font-weight:500; font-size:13.5px;
+    background:var(--amber); color:var(--ink);
+    border:none; border-radius:4px;
+    padding:9px 16px;
+    cursor:pointer;
+    margin-top:14px;
+  }
+  .save-checkin:hover{ filter:brightness(0.95); }
+  .checkin-done{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px; color:var(--sage);
+    margin-top:10px;
+  }
+
+  /* heatmap */
+  .heatmap{
+    display:grid;
+    grid-template-columns:repeat(14, 1fr);
+    gap:4px;
+    margin-bottom:10px;
+  }
+  .hm-cell{
+    aspect-ratio:1;
+    border-radius:3px;
+    background:var(--line);
+    position:relative;
+  }
+  .hm-legend{
+    display:flex; align-items:center; gap:6px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; color:var(--ink-faint);
+    margin-bottom:14px;
+  }
+  .hm-swatch{ width:10px; height:10px; border-radius:2px; }
+
+  /* insights */
+  .insight-card{
+    background:var(--paper-raised);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:16px 18px;
+    margin-bottom:14px;
+  }
+  .insight-num{
+    font-family:'Fraunces', serif;
+    font-size:26px; font-weight:600;
+    color:var(--ink);
+  }
+  .insight-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11.5px; color:var(--ink-soft);
+    margin-top:2px;
+  }
+  canvas#insightChart{ max-width:100%; }
+
+  ::selection{ background:var(--amber); color:var(--ink); }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible{
+    outline:2px solid var(--amber); outline-offset:2px;
+  }
+
+  @media (max-width:480px){
+    h1{ font-size:30px; }
+    .days-picker{ flex-wrap:wrap; }
+    .day-chip{ min-width:12%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Cadence — routine & energy log</div>
+    <h1 id="greeting">Today</h1>
+    <div class="datestr" id="datestr"></div>
+  </header>
+
+  <div class="waveform-card">
+    <div class="waveform-label"><span>Today's trace</span><span id="wf-status">no check-ins yet</span></div>
+    <svg id="waveform" viewBox="0 0 600 64" preserveAspectRatio="none"></svg>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="today" class="active">Today</button>
+    <button data-tab="routines">Routines</button>
+    <button data-tab="log">Log</button>
+    <button data-tab="insights">Insights</button>
+  </nav>
+
+  <!-- TODAY -->
+  <section class="panel active" id="panel-today">
+    <div class="section-title">Check in</div>
+    <div class="checkin-card">
+      <div class="slider-row">
+        <div class="slider-label"><span>Mood</span><span class="slider-val" id="mood-val">3 / 5</span></div>
+        <input type="range" id="mood-slider" min="1" max="5" value="3">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Energy</span><span class="slider-val" id="energy-val">3 / 5</span></div>
+        <input type="range" id="energy-slider" min="1" max="5" value="3">
+      </div>
+      <div class="slider-row">
+        <div class="slider-label"><span>Sleep last night (hrs)</span><span class="slider-val" id="sleep-val">7</span></div>
+        <input type="range" id="sleep-slider" min="0" max="12" step="0.5" value="7">
+      </div>
+      <textarea class="note-input" id="note-input" placeholder="anything worth noting? (optional)"></textarea>
+      <button class="save-checkin" id="save-checkin-btn">Log this moment</button>
+      <div class="checkin-done" id="checkin-done" style="display:none;">✓ logged</div>
+    </div>
+
+    <div class="section-title">Today's routines</div>
+    <div id="today-routines"></div>
+  </section>
+
+  <!-- ROUTINES -->
+  <section class="panel" id="panel-routines">
+    <div class="section-title">All routines</div>
+    <div id="routine-list"></div>
+
+    <div class="add-form" id="add-form">
+      <input type="text" id="new-title" placeholder="Routine name — e.g. Morning workout">
+      <select id="new-category">
+        <option value="health">Health</option>
+        <option value="study">Study</option>
+        <option value="work">Work</option>
+        <option value="personal">Personal</option>
+      </select>
+      <input type="time" id="new-time" value="07:00">
+      <div class="days-picker" id="days-picker">
+        <div class="day-chip" data-day="MON">M</div>
+        <div class="day-chip" data-day="TUE">T</div>
+        <div class="day-chip" data-day="WED">W</div>
+        <div class="day-chip" data-day="THU">T</div>
+        <div class="day-chip" data-day="FRI">F</div>
+        <div class="day-chip" data-day="SAT">S</div>
+        <div class="day-chip" data-day="SUN">S</div>
+      </div>
+      <button class="add-btn" id="add-routine-btn">Add routine</button>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section class="panel" id="panel-log">
+    <div class="section-title">Last 14 days</div>
+    <div class="hm-legend">
+      <span>mood:</span>
+      <div class="hm-swatch" style="background:var(--rose)"></div><span>low</span>
+      <div class="hm-swatch" style="background:#DCD1A8"></div><span>mid</span>
+      <div class="hm-swatch" style="background:var(--sage)"></div><span>high</span>
+      <div class="hm-swatch" style="background:var(--line); margin-left:10px;"></div><span>no log</span>
+    </div>
+    <div class="heatmap" id="heatmap"></div>
+    <div id="log-list"></div>
+  </section>
+
+  <!-- INSIGHTS -->
+  <section class="panel" id="panel-insights">
+    <div class="section-title">Patterns so far</div>
+    <div id="insight-cards"></div>
+    <div class="insight-card">
+      <div class="insight-label" style="margin-bottom:10px;">Completion rate by day of week</div>
+      <canvas id="insightChart" height="180"></canvas>
+    </div>
+  </section>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+/* ===================== DATA LAYER (localStorage) ===================== */
+const DB = {
+  routines: JSON.parse(localStorage.getItem('cad_routines') || '[]'),
+  completions: JSON.parse(localStorage.getItem('cad_completions') || '{}'), // {date: {routineId: 'done'|'skipped'}}
+  moods: JSON.parse(localStorage.getItem('cad_moods') || '{}'), // {date: [{mood,energy,sleep,note,time}]}
+};
+function save(){
+  localStorage.setItem('cad_routines', JSON.stringify(DB.routines));
+  localStorage.setItem('cad_completions', JSON.stringify(DB.completions));
+  localStorage.setItem('cad_moods', JSON.stringify(DB.moods));
+}
+function todayStr() {
+    const now = new Date();
+
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+}
+function dayCode(dateStr){
+  const d = new Date(dateStr + 'T00:00:00');
+  return ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+/* ===================== HEADER ===================== */
+function renderHeader(){
+  const now = new Date();
+  document.getElementById('datestr').textContent = now.toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+  const hr = now.getHours();
+  document.getElementById('greeting').textContent = hr < 12 ? 'Morning log' : hr < 18 ? 'Afternoon log' : 'Evening log';
+}
+
+/* ===================== TABS ===================== */
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='log') renderLog();
+    if(btn.dataset.tab==='insights') renderInsights();
+  });
+});
+
+/* ===================== TODAY: ROUTINES ===================== */
+function getTodayRoutines(){
+  const dc = dayCode(todayStr());
+  return DB.routines.filter(r => r.active && r.days.includes(dc));
+}
+function renderTodayRoutines(){
+  const list = getTodayRoutines();
+  const el = document.getElementById('today-routines');
+  if(list.length===0){
+    el.innerHTML = '<div class="empty">No routines scheduled for today. Add some in the Routines tab.</div>';
+    return;
+  }
+  const t = todayStr();
+  const completionsToday = DB.completions[t] || {};
+  el.innerHTML = list.map(r=>{
+    const status = completionsToday[r.id] || 'pending';
+    const cls = status==='done' ? 'done' : status==='skipped' ? 'skipped' : '';
+    return `<div class="routine-item">
+      <div class="check ${cls}" data-id="${r.id}"></div>
+      <div class="r-info">
+        <div class="r-title">${escapeHtml(r.title)}</div>
+        <div class="r-meta">${r.time || '--:--'} · ${r.category}</div>
+      </div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.check').forEach(chk=>{
+    chk.addEventListener('click', ()=>{
+      const id = chk.dataset.id;
+      const t = todayStr();
+      if(!DB.completions[t]) DB.completions[t] = {};
+      const cur = DB.completions[t][id] || 'pending';
+      const next = cur==='pending' ? 'done' : cur==='done' ? 'skipped' : 'pending';
+      if(next==='pending') delete DB.completions[t][id]; else DB.completions[t][id]=next;
+      save();
+      renderTodayRoutines();
+    });
+  });
+}
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+/* ===================== ROUTINES TAB ===================== */
+let selectedDays = new Set();
+let editingRoutineId = null;
+document.querySelectorAll('.day-chip').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    const d = chip.dataset.day;
+    if(selectedDays.has(d)){ selectedDays.delete(d); chip.classList.remove('on'); }
+    else { selectedDays.add(d); chip.classList.add('on'); }
+  });
+});
+document.getElementById('add-routine-btn').addEventListener('click', ()=>{
+    const title = document.getElementById('new-title').value.trim();
+
+    if(!title){
+    alert('Give the routine a name first.');
+    return;
+}
+
+if(title.length > 60){
+    alert('Routine name must be 60 characters or less.');
+    return;
+}
+
+    if(selectedDays.size===0){
+        alert('Pick at least one day.');
+        return;
+    }
+
+    if(editingRoutineId){
+        const routine = DB.routines.find(r => r.id === editingRoutineId);
+
+        if(routine){
+            routine.title = title;
+            routine.category = document.getElementById('new-category').value;
+            routine.time = document.getElementById('new-time').value;
+            routine.days = Array.from(selectedDays);
+        }
+
+        editingRoutineId = null;
+
+    } else {
+        const routine = {
+            id: uid(),
+            title,
+            category: document.getElementById('new-category').value,
+            time: document.getElementById('new-time').value,
+            days: Array.from(selectedDays),
+            active: true
+        };
+
+        DB.routines.push(routine);
+    }
+
+    save();
+
+    document.getElementById('new-title').value = '';
+    selectedDays.clear();
+
+    document.querySelectorAll('.day-chip')
+        .forEach(c => c.classList.remove('on'));
+
+    document.getElementById('add-routine-btn').textContent = 'Add routine';
+
+    renderRoutineList();
+    renderTodayRoutines();
+});
+function renderRoutineList(){
+  const el = document.getElementById('routine-list');
+  if(DB.routines.length===0){
+    el.innerHTML = '<div class="empty">No routines yet. Add your first one below.</div>';
+    return;
+  }
+  el.innerHTML = DB.routines.map(r=>`
+    <div class="routine-item">
+      <div class="r-info">
+        <div class="r-title">${escapeHtml(r.title)}</div>
+        <div class="r-meta">${r.time || '--:--'} · ${r.category} · ${r.days.join(' ')}</div>
+      </div>
+      <div>
+        <button class="r-edit" data-id="${r.id}">edit</button>
+        <button class="r-del" data-id="${r.id}">remove</button>
+      </div>
+    </div>
+  `).join('');
+  el.querySelectorAll('.r-edit').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+        const routine = DB.routines.find(r => r.id === btn.dataset.id);
+
+        if(!routine) return;
+
+        editingRoutineId = routine.id;
+
+        document.getElementById('new-title').value = routine.title;
+        document.getElementById('new-category').value = routine.category;
+        document.getElementById('new-time').value = routine.time;
+
+        selectedDays.clear();
+
+        document.querySelectorAll('.day-chip').forEach(chip=>{
+            chip.classList.remove('on');
+
+            if(routine.days.includes(chip.dataset.day)){
+                selectedDays.add(chip.dataset.day);
+                chip.classList.add('on');
+            }
+        });
+
+        document.getElementById('add-routine-btn').textContent = 'Update routine';
+
+        document.getElementById('new-title').focus();
+    });
+});
+ el.querySelectorAll('.r-del').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+        const routine = DB.routines.find(r => r.id === btn.dataset.id);
+
+        if(!routine) return;
+
+        const confirmed = confirm(
+            `Remove "${routine.title}" from your routines?`
+        );
+
+        if(!confirmed) return;
+
+        DB.routines = DB.routines.filter(r => r.id !== btn.dataset.id);
+
+        save();
+        renderRoutineList();
+        renderTodayRoutines();
+    });
+});
+}
+
+/* ===================== CHECK-IN (mood/energy) + WAVEFORM ===================== */
+const moodSlider = document.getElementById('mood-slider');
+const energySlider = document.getElementById('energy-slider');
+const sleepSlider = document.getElementById('sleep-slider');
+moodSlider.addEventListener('input', ()=> document.getElementById('mood-val').textContent = moodSlider.value+' / 5');
+energySlider.addEventListener('input', ()=> document.getElementById('energy-val').textContent = energySlider.value+' / 5');
+sleepSlider.addEventListener('input', ()=> document.getElementById('sleep-val').textContent = sleepSlider.value);
+
+document.getElementById('save-checkin-btn').addEventListener('click', ()=>{
+  const t = todayStr();
+  const note = document.getElementById('note-input').value.trim();
+
+if(note.length > 500){
+    alert('Your note must be 500 characters or less.');
+    return;
+}
+  if(!DB.moods[t]) DB.moods[t] = [];
+  DB.moods[t].push({
+    mood: Number(moodSlider.value),
+    energy: Number(energySlider.value),
+    sleep: Number(sleepSlider.value),
+    note: note,
+    time: new Date().toTimeString().slice(0,5)
+  });
+  save();
+  document.getElementById('note-input').value = '';
+  const doneMsg = document.getElementById('checkin-done');
+  doneMsg.style.display = 'block';
+  setTimeout(()=> doneMsg.style.display='none', 2500);
+  renderWaveform();
+});
+
+function renderWaveform(){
+  const t = todayStr();
+  const logs = (DB.moods[t] || []).slice().sort((a,b)=> a.time.localeCompare(b.time));
+  const svg = document.getElementById('waveform');
+  const W = 600, H = 64, PAD = 8;
+  if(logs.length===0){
+    svg.innerHTML = `<line class="wf-baseline" x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke-dasharray="3,4"/>`;
+    document.getElementById('wf-status').textContent = 'no check-ins yet';
+    return;
+  }
+  document.getElementById('wf-status').textContent = logs.length + ' check-in' + (logs.length>1?'s':'') + ' today';
+  const n = logs.length;
+  const pts = logs.map((l,i)=>{
+    const x = n===1 ? W/2 : PAD + (i/(n-1))*(W-2*PAD);
+    const y = H - PAD - ((l.energy-1)/4)*(H-2*PAD);
+    return [x,y];
+  });
+  let path = `M ${pts[0][0]},${pts[0][1]}`;
+  for(let i=1;i<pts.length;i++){
+    const [px,py] = pts[i-1], [x,y] = pts[i];
+    const mx = (px+x)/2;
+    path += ` Q ${px},${py} ${mx},${(py+y)/2} T ${x},${y}`;
+  }
+  let dots = pts.map(p=>`<circle class="wf-dot" cx="${p[0]}" cy="${p[1]}" r="3"/>`).join('');
+  svg.innerHTML = `<line class="wf-baseline" x1="0" y1="${H/2}" x2="${W}" y2="${H/2}" stroke-dasharray="3,4"/>
+    <path class="wf-path" d="${path}"/>${dots}`;
+}
+
+/* ===================== LOG TAB (heatmap) ===================== */
+function renderLog(){
+  const el = document.getElementById('heatmap');
+  const days = [];
+    for(let i=13;i>=0;i--){
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    days.push(d.toISOString().slice(0,10));
+    }
+  el.innerHTML = days.map(ds=>{
+    const logs = DB.moods[ds];
+    let bg = 'var(--line)';
+    let title = ds + ': no log';
+    if(logs && logs.length){
+      const avgMood = logs.reduce((s,l)=>s+l.mood,0)/logs.length;
+      if(avgMood <= 2) bg = 'var(--rose)';
+      else if(avgMood >= 4) bg = 'var(--sage)';
+      else bg = '#DCD1A8';
+      title = ds + ': mood ' + avgMood.toFixed(1) + '/5';
+    }
+    return `<div class="hm-cell" style="background:${bg}" title="${title}"></div>`;
+  }).join('');
+
+  const logEl = document.getElementById('log-list');
+  const withLogs = days.filter(d=>DB.moods[d] && DB.moods[d].length).reverse();
+  if(withLogs.length===0){
+    logEl.innerHTML = '<div class="empty">No mood logs yet — check in from the Today tab.</div>';
+    return;
+  }
+  logEl.innerHTML = '<div class="section-title" style="margin-top:22px;">Recent entries</div>' + withLogs.slice(0,10).map(d=>{
+    const entries = DB.moods[d];
+    return entries.map(e=>`
+      <div class="routine-item">
+        <div class="r-info">
+          <div class="r-title">${d} · ${e.time}</div>
+          <div class="r-meta">mood ${e.mood}/5 · energy ${e.energy}/5 · sleep ${e.sleep}h${e.note ? ' · "'+escapeHtml(e.note)+'"' : ''}</div>
+        </div>
+      </div>
+    `).join('');
+  }).join('');
+}
+
+/* ===================== INSIGHTS TAB ===================== */
+let chartInstance = null;
+function renderInsights(){
+  const cardsEl = document.getElementById('insight-cards');
+
+  // completion rate overall
+  let totalDone=0, totalLogged=0;
+  Object.values(DB.completions).forEach(dayObj=>{
+    Object.values(dayObj).forEach(status=>{
+      totalLogged++;
+      if(status==='done') totalDone++;
+    });
+  });
+  const completionRate = totalLogged ? Math.round((totalDone/totalLogged)*100) : 0;
+
+  // avg mood/energy overall
+  let allMoods = [];
+  Object.values(DB.moods).forEach(arr=> allMoods.push(...arr));
+  const avgMood = allMoods.length ? (allMoods.reduce((s,l)=>s+l.mood,0)/allMoods.length).toFixed(1) : '—';
+  const avgEnergy = allMoods.length ? (allMoods.reduce((s,l)=>s+l.energy,0)/allMoods.length).toFixed(1) : '—';
+
+  // sleep 7+ vs <7 completion correlation
+  let sleep7plus = {done:0, total:0}, sleepUnder7 = {done:0, total:0};
+  Object.keys(DB.completions).forEach(date=>{
+    const moodEntries = DB.moods[date];
+    if(!moodEntries || !moodEntries.length) return;
+    const avgSleep = moodEntries.reduce((s,l)=>s+l.sleep,0)/moodEntries.length;
+    const bucket = avgSleep>=7 ? sleep7plus : sleepUnder7;
+    Object.values(DB.completions[date]).forEach(status=>{
+      bucket.total++;
+      if(status==='done') bucket.done++;
+    });
+  });
+
+  cardsEl.innerHTML = `
+    <div class="insight-card">
+      <div class="insight-num">${completionRate}%</div>
+      <div class="insight-label">overall routine completion rate</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-num">${avgMood} / ${avgEnergy}</div>
+      <div class="insight-label">average mood / energy (out of 5)</div>
+    </div>
+    ${(sleep7plus.total>0 && sleepUnder7.total>0) ? `
+    <div class="insight-card">
+      <div class="insight-num">${Math.round(sleep7plus.done/sleep7plus.total*100)}% <span style="font-size:15px; color:var(--ink-faint);">vs</span> ${Math.round(sleepUnder7.done/sleepUnder7.total*100)}%</div>
+      <div class="insight-label">completion on 7+ hr sleep nights vs under 7 hrs</div>
+    </div>` : `
+    <div class="insight-card">
+      <div class="insight-num">—</div>
+      <div class="insight-label">log more sleep + routine data to unlock the sleep correlation</div>
+    </div>`}
+  `;
+
+  // completion rate by day of week
+  const dayOrder = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+  const byDay = {SUN:{done:0,total:0},MON:{done:0,total:0},TUE:{done:0,total:0},WED:{done:0,total:0},THU:{done:0,total:0},FRI:{done:0,total:0},SAT:{done:0,total:0}};
+  Object.keys(DB.completions).forEach(date=>{
+    const dc = dayCode(date);
+    Object.values(DB.completions[date]).forEach(status=>{
+      byDay[dc].total++;
+      if(status==='done') byDay[dc].done++;
+    });
+  });
+  const chartData = dayOrder.map(d=> byDay[d].total ? Math.round(byDay[d].done/byDay[d].total*100) : 0);
+
+  const ctx = document.getElementById('insightChart').getContext('2d');
+  if(chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+      datasets: [{
+        data: chartData,
+        backgroundColor: '#E8A33D',
+        borderRadius: 4,
+        maxBarThickness: 36
+      }]
+    },
+    options: {
+      plugins: { legend: { display:false } },
+      scales: {
+        y: { beginAtZero:true, max:100, ticks:{ callback:v=>v+'%', font:{family:'IBM Plex Mono', size:11} }, grid:{color:'#D9D6CB'} },
+        x: { ticks:{ font:{family:'IBM Plex Mono', size:11} }, grid:{display:false} }
+      }
+    }
+  });
+}
+
+/* ===================== INIT ===================== */
+renderHeader();
+renderTodayRoutines();
+renderRoutineList();
+renderWaveform();
+</script>
+</body>
+</html>
